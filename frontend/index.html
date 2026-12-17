@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IFM — Intelligent Fire Monitor</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --safe: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --accent: #6366f1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 2rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.5px; }
+    header h1 span { color: var(--accent); }
+
+    .header-right { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--safe); display: inline-block;
+           box-shadow: 0 0 6px var(--safe); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .alert-banner {
+      text-align: center;
+      padding: 1.2rem;
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      transition: background 0.4s, color 0.4s;
+    }
+    .alert-banner.safe   { background: rgba(34,197,94,0.15);  color: var(--safe);   }
+    .alert-banner.warn   { background: rgba(245,158,11,0.15); color: var(--warn);   }
+    .alert-banner.danger { background: rgba(239,68,68,0.15);  color: var(--danger); animation: flash 0.6s infinite; }
+    @keyframes flash { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      text-align: center;
+    }
+    .card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 0.5rem; }
+    .card .value { font-size: 2.4rem; font-weight: 700; line-height: 1; }
+    .card .unit  { font-size: 0.85rem; color: var(--muted); margin-top: 0.3rem; }
+
+    .card.temperature .value { color: #fb923c; }
+    .card.humidity    .value { color: #38bdf8; }
+    .card.gas         .value { color: #a78bfa; }
+    .card.flame.on    .value { color: var(--danger); }
+    .card.flame.off   .value { color: var(--safe);   }
+
+    .bar-wrap { background: var(--border); border-radius: 999px; height: 6px; margin-top: 0.75rem; overflow: hidden; }
+    .bar-fill  { height: 100%; border-radius: 999px; transition: width 0.5s, background 0.4s; }
+
+    .stats { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.4rem 1rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .stat-pill strong { color: var(--text); }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .chart-card h2 { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 1px; }
+
+    .model-badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(99,102,241,0.2);
+      color: var(--accent);
+    }
+    .model-badge.rule { background: rgba(245,158,11,0.2); color: var(--warn); }
+
+    footer { text-align: center; padding: 1rem; color: var(--muted); font-size: 0.8rem; }
+
+    @media (max-width: 600px) {
+      header { flex-direction: column; gap: 0.5rem; text-align: center; }
+      .cards { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🔥 <span>IFM</span> — Intelligent Fire Monitor</h1>
+  <div class="header-right">
+    <span><span class="dot"></span> LIVE</span>
+    <span id="model-badge" class="model-badge">Loading…</span>
+    <span id="last-update" style="color:var(--muted)">—</span>
+  </div>
+</header>
+
+<div id="alert-banner" class="alert-banner safe">✅ SAFE</div>
+
+<main>
+  <div class="cards">
+    <div class="card temperature">
+      <div class="label">Temperature</div>
+      <div class="value" id="temp">—</div>
+      <div class="unit">°C</div>
+      <div class="bar-wrap"><div class="bar-fill" id="temp-bar" style="width:0%;background:#fb923c"></div></div>
+    </div>
+
+    <div class="card humidity">
+      <div class="label">Humidity</div>
+      <div class="value" id="hum">—</div>
+      <div class="unit">%</div>
+      <div class="bar-wrap"><div class="bar-fill" id="hum-bar" style="width:0%;background:#38bdf8"></div></div>
+    </div>
+
+    <div class="card gas">
+      <div class="label">Gas / Smoke</div>
+      <div class="value" id="gas">—</div>
+      <div class="unit">ADC (0–4095)</div>
+      <div class="bar-wrap"><div class="bar-fill" id="gas-bar" style="width:0%;background:#a78bfa"></div></div>
+    </div>
+
+    <div class="card flame off" id="flame-card">
+      <div class="label">Flame Sensor</div>
+      <div class="value" id="flame-val">—</div>
+      <div class="unit" id="flame-txt">Waiting…</div>
+      <div class="unit" style="margin-top:4px;font-size:0.75rem" id="flame-analog-txt"></div>
+      <div class="bar-wrap"><div class="bar-fill" id="flame-bar" style="width:0%;background:#a78bfa"></div></div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-pill">Records: <strong id="stat-total">—</strong></div>
+    <div class="stat-pill">Avg Temp: <strong id="stat-temp">—</strong> °C</div>
+    <div class="stat-pill">Avg Gas: <strong id="stat-gas">—</strong></div>
+    <div class="stat-pill">Flame events: <strong id="stat-flame" style="color:var(--warn)">—</strong></div>
+    <div class="stat-pill">Dangers: <strong id="stat-danger" style="color:var(--danger)">—</strong></div>
+    <div class="stat-pill">Warnings: <strong id="stat-warn" style="color:var(--warn)">—</strong></div>
+  </div>
+
+  <div class="chart-card">
+    <h2>Last 20 Readings</h2>
+    <canvas id="chart" height="90"></canvas>
+  </div>
+</main>
+
+<footer>IFM • MQ-2 · DHT11 · Flame Sensor · ESP32 → FastAPI · RandomForest</footer>
+
+<script>
+  const BASE = '';  // same origin; change to 'http://PC_IP:8000' for external access
+
+  let chart = null;
+
+  function initChart() {
+    const ctx = document.getElementById('chart').getContext('2d');
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Temperature (°C)',
+            data: [],
+            borderColor: '#fb923c',
+            backgroundColor: 'rgba(251,146,60,0.1)',
+            tension: 0.3,
+            yAxisID: 'y',
+          },
+          {
+            label: 'Gas (ADC/10)',
+            data: [],
+            borderColor: '#a78bfa',
+            backgroundColor: 'rgba(167,139,250,0.1)',
+            tension: 0.3,
+            yAxisID: 'y',
+          },
+          {
+            label: 'Alert (0=Safe 1=Warn 2=Danger)',
+            data: [],
+            borderColor: '#ef4444',
+            backgroundColor: 'rgba(239,68,68,0.15)',
+            stepped: true,
+            fill: true,
+            yAxisID: 'y2',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } } },
+        scales: {
+          x:  { ticks: { color: '#64748b', maxTicksLimit: 8 }, grid: { color: '#1e2235' } },
+          y:  { ticks: { color: '#94a3b8' }, grid: { color: '#1e2235' }, title: { display: true, text: 'Value', color: '#64748b' } },
+          y2: { position: 'right', min: 0, max: 2.5, ticks: { color: '#94a3b8', stepSize: 1 },
+                grid: { drawOnChartArea: false }, title: { display: true, text: 'Alert', color: '#64748b' } },
+        },
+      },
+    });
+  }
+
+  function alertClass(pred) {
+    if (pred === 2) return 'danger';
+    if (pred === 1) return 'warn';
+    return 'safe';
+  }
+
+  function alertText(pred) {
+    if (pred === 2) return '🚨 DANGER';
+    if (pred === 1) return '⚠️ WARNING';
+    return '✅ SAFE';
+  }
+
+  function barColor(pct) {
+    if (pct > 0.75) return '#ef4444';
+    if (pct > 0.5)  return '#f59e0b';
+    return '#22c55e';
+  }
+
+  async function fetchLatest() {
+    try {
+      const r = await fetch(`${BASE}/api/latest`);
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d || d.temperature === undefined) return;
+
+      const pred = d.prediction ?? 0;
+
+      // Alert banner
+      const banner = document.getElementById('alert-banner');
+      banner.className = `alert-banner ${alertClass(pred)}`;
+      banner.textContent = alertText(pred);
+
+      // Cards
+      document.getElementById('temp').textContent = d.temperature === -1 ? 'N/A' : (+d.temperature).toFixed(1);
+      document.getElementById('hum').textContent  = d.humidity    === -1 ? 'N/A' : (+d.humidity).toFixed(1);
+      document.getElementById('gas').textContent  = d.gas_analog ?? d.gas_value ?? '—';
+
+      document.getElementById('temp-bar').style.width = Math.min(100, (d.temperature / 60) * 100) + '%';
+      document.getElementById('hum-bar').style.width  = Math.min(100, d.humidity) + '%';
+      const gasPct = (d.gas_analog ?? d.gas_value ?? 0) / 4095;
+      document.getElementById('gas-bar').style.width      = (gasPct * 100) + '%';
+      document.getElementById('gas-bar').style.background = barColor(gasPct);
+
+      const flameOn = d.flame_digital === 1 || d.flame_detected === 1;
+      const flameCard = document.getElementById('flame-card');
+      flameCard.className = `card flame ${flameOn ? 'on' : 'off'}`;
+      document.getElementById('flame-val').textContent = flameOn ? '🔥' : '🟢';
+      document.getElementById('flame-txt').textContent = flameOn ? 'FLAME DETECTED' : 'No flame';
+      const fa = d.flame_analog ?? 4095;
+      document.getElementById('flame-analog-txt').textContent = `IR analog: ${fa} / 4095`;
+      const flamePct = (1 - fa / 4095) * 100;  // inverted: lower = more flame
+      document.getElementById('flame-bar').style.width = flamePct.toFixed(1) + '%';
+      document.getElementById('flame-bar').style.background = flameOn ? '#ef4444' : '#a78bfa';
+
+      // Timestamp
+      document.getElementById('last-update').textContent = new Date(d.timestamp).toLocaleTimeString();
+    } catch (e) { /* server not yet reachable */ }
+  }
+
+  async function fetchStats() {
+    try {
+      const r = await fetch(`${BASE}/api/stats`);
+      if (!r.ok) return;
+      const s = await r.json();
+      document.getElementById('stat-total').textContent  = s.total_records  ?? '—';
+      document.getElementById('stat-temp').textContent   = s.avg_temperature ?? '—';
+      document.getElementById('stat-gas').textContent    = s.avg_gas         ?? '—';
+      document.getElementById('stat-flame').textContent  = s.flame_events    ?? '—';
+      document.getElementById('stat-danger').textContent = s.danger_count    ?? '—';
+      document.getElementById('stat-warn').textContent   = s.warning_count   ?? '—';
+    } catch (e) {}
+  }
+
+  async function fetchChart() {
+    try {
+      const r = await fetch(`${BASE}/api/data?limit=20`);
+      if (!r.ok) return;
+      const rows = await r.json();
+      if (!rows.length) return;
+
+      const labels = rows.map(d => new Date(d.timestamp).toLocaleTimeString());
+      chart.data.labels              = labels;
+      chart.data.datasets[0].data   = rows.map(d => d.temperature);
+      chart.data.datasets[1].data   = rows.map(d => +(d.gas_value / 10).toFixed(1));
+      chart.data.datasets[2].data   = rows.map(d => d.prediction);
+      chart.update('none');
+    } catch (e) {}
+  }
+
+  async function fetchHealth() {
+    try {
+      const r = await fetch(`${BASE}/health`);
+      if (!r.ok) return;
+      const h = await r.json();
+      const badge = document.getElementById('model-badge');
+      if (h.model_loaded) {
+        badge.textContent = '🤖 ML Model';
+        badge.className   = 'model-badge';
+      } else {
+        badge.textContent = '📐 Rule-based';
+        badge.className   = 'model-badge rule';
+      }
+    } catch (e) {}
+  }
+
+  async function refresh() {
+    await Promise.all([fetchLatest(), fetchStats(), fetchChart(), fetchHealth()]);
+  }
+
+  initChart();
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

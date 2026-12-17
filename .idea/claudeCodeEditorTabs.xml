@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ClaudeCodeEditorTabs">
+    <option name="activeSessionId" value="63976121-84bf-4a56-8986-7ec3c4cf8ad7" />
+    <option name="openSessionIds">
+      <list>
+        <option value="dc275cc7-8655-4251-b8a6-a5e40b9b634f" />
+        <option value="63976121-84bf-4a56-8986-7ec3c4cf8ad7" />
+      </list>
+    </option>
+    <option name="sessionPaths">
+      <map>
+        <entry key="63976121-84bf-4a56-8986-7ec3c4cf8ad7" value="/sessions/5679f7a7-679c-4243-b5db-f73774b8b6be" />
+        <entry key="dc275cc7-8655-4251-b8a6-a5e40b9b634f" value="/sessions/5679f7a7-679c-4243-b5db-f73774b8b6be" />
+      </map>
+    </option>
+    <option name="sessionTitles">
+      <map>
+        <entry key="63976121-84bf-4a56-8986-7ec3c4cf8ad7" value="ESP32 sensor ML predictor system" />
+        <entry key="dc275cc7-8655-4251-b8a6-a5e40b9b634f" value="ESP32 sensor ML predictor system" />
+      </map>
+    </option>
+  </component>
+</project>
